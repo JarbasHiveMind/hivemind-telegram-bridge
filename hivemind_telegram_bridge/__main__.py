@@ -1,7 +1,7 @@
 """CLI entry point for the HiveMind <-> Telegram bridge.
 
 HiveMind identity (key/password/host/port) defaults to the values stored
-by ``hivemind-client set-identity``; flags override them.
+by ``hivemind-client --app telegram-bridge set-identity``; flags override them.
 """
 import argparse
 

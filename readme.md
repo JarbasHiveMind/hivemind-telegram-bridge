@@ -1,114 +1,57 @@
 # HiveMind Telegram Bridge
 
-This bridges a Telegram bot to a HiveMind node. A HiveMind bridge is a
-satellite whose input and output are a chat platform instead of a
-microphone: messages sent to the bot become HiveMind utterances, and the
-hub's spoken replies are posted back into the same Telegram chat.
+<!-- agent-hint
+covers: what the bridge does, install, quickstart
+source: hivemind_telegram_bridge/__init__.py, hivemind_telegram_bridge/__main__.py
+generated: none
+verify: ! grep -oE -e "^ +-{2}[a-z-]+" -e "^[|] \`-{2}[a-z-]+" readme.md | grep -oE -e "-{2}[a-z-]+" | grep -vxE -e "-{2}help" | grep -vxF -f <(grep -oE -e "\"-{2}[a-z-]+" hivemind_telegram_bridge/__main__.py | tr -d "\"") | grep .
+see: docs/index.md, docs/setup.md, docs/reference.md
+-->
 
-New here? [docs/setup.md](docs/setup.md) walks through all of this from
-scratch, including the `allow-msg` whitelist step below and how to
-verify a message round-trips.
+Connects a Telegram bot to a HiveMind mesh. A text message to the bot goes to [hivemind-core](https://github.com/JarbasHiveMind/HiveMind-core) as an utterance. The spoken reply comes back to the same chat.
 
-## Getting a bot token
+> **Warning:** by default, each person who can write to the bot can give commands to your assistant. Use `--allowed-chat` to limit the chats.
 
-Talk to [@BotFather](https://t.me/BotFather) on Telegram, send `/newbot`,
-and follow the prompts. BotFather gives you a token that looks like
-`123456789:AAExampleTokenDoNotShareThisInAnyForm`. Treat it like a
-password: anyone who has it can send messages as your bot. Do not commit
-it to a repo or paste it into a public issue.
+## Install
 
-## Registering the bridge on the hub
-
-Every HiveMind client needs credentials and, separately, permission to
-send the message types it uses. On the machine running `hivemind-core`:
+The package is not on PyPI. Install it from a checkout. Python 3.10 or later is necessary.
 
 ```bash
-hivemind-core add-client
+git clone https://github.com/JarbasHiveMind/hivemind-telegram-bridge
+cd hivemind-telegram-bridge
+uv venv
+source .venv/bin/activate
+uv pip install --prerelease=allow .
 ```
 
-This prints an access key and password; pass them to the bridge as
-`--access-key` / `--password` (or store them once with
-`hivemind-client set-identity` and omit the flags).
+## Quickstart
 
-A freshly added client is denied every message type by default. The
-bridge needs at least:
+You need a running hivemind-core and a bot token from [@BotFather](https://t.me/BotFather).
+
+On the machine of hivemind-core, register the bridge. `add-client` prints the node ID, the access key and the password:
 
 ```bash
-hivemind-core allow-msg recognizer_loop:utterance <client_id>
-hivemind-core allow-msg speak <client_id>
+hivemind-core add-client --name telegram
+hivemind-core allow-msg recognizer_loop:utterance <node-id>
 ```
 
-`<client_id>` is printed by `add-client` (and by `hivemind-core
-list-clients` afterwards). Skipping this step is the single most common
-reason a bridge "connects fine" but nothing ever seems to happen: the hub
-silently drops every message the client sends until it is whitelisted.
-
-## Running the bridge
+On the machine of the bridge, store the credentials and start the bridge:
 
 ```bash
-pip install .
+hivemind-client --shared set-identity --key <access-key> --password <password> --host ws://127.0.0.1
 hivemind-telegram-bridge \
-  --token <your-botfather-token> \
-  --access-key <key> --password <password> \
-  --host ws://127.0.0.1 --port 5678
+  --token <bot-token> \
+  --host ws://127.0.0.1 \
+  --port 5678
 ```
 
-By default the bridge answers any chat it has been added to or that
-messages it directly. Pass `--allowed-chat <chat_id>` (repeatable) to
-restrict it to specific chats.
+Use `--shared` as shown: the bridge reads only the shared identity file and does not start without it ([issue 17](https://github.com/JarbasHiveMind/hivemind-telegram-bridge/issues/17)).
 
-Useful flags:
+## Documentation
 
-- `--site-id`: this bridge's HiveMind site id. If you run more than one
-  bridge (or more than one instance of this bridge) on the same host,
-  give each a distinct site id — otherwise they collide over the same
-  identity file and pinned peer keys.
-- `--self-signed`: accept a self-signed TLS certificate on `wss://` hubs.
-- `--lang`: the language tag attached to forwarded utterances (default
-  `en-us`).
+| Page | Contents |
+| :--- | :--- |
+| [Setup](docs/setup.md) | Telegram chat side, registration, identity, Docker, troubleshooting |
+| [Reference](docs/reference.md) | Options, message flow, limits |
 
-Run `hivemind-telegram-bridge --help` for the full list.
-
-## Docker
-
-```bash
-docker build -t hivemind-telegram-bridge .
-docker run --rm \
-  -e TELEGRAM_BOT_TOKEN=... \
-  -e HIVEMIND_ACCESS_KEY=... \
-  -e HIVEMIND_PASSWORD=... \
-  -e HIVEMIND_HOST=ws://hivemind-core \
-  hivemind-telegram-bridge
-```
-
-or via `docker-compose.yml` — copy it, fill in the environment section,
-and `docker compose up`.
-
-## What this bridge does, precisely
-
-- Connects to Telegram with `python-telegram-bot`'s async `Application`
-  and long-polling; connects to the HiveMind hub with
-  `hivemind_bus_client.HiveMessageBusClient`.
-- Skips its own messages (so it can never talk to itself) and any
-  non-text message.
-- Only forwards messages once the HiveMind handshake has completed —
-  forwarding earlier would get the connection killed by the hub instead
-  of just failing the one message.
-- Forwards each remaining message as a `recognizer_loop:utterance` bus
-  message, carrying the Telegram chat id and user in the message
-  context so the hub's `speak` reply can be routed back to the right
-  chat.
-- Posts `speak` replies (and a fixed fallback line on
-  `hive.complete_intent_failure`) back into the originating chat.
-
-## Testing
-
-```bash
-pip install -e .[test]
-pytest tests/
-```
-
-The test suite mocks both the Telegram `Application` and the HiveMind
-`HiveMessageBusClient`, so it runs without a live token or hub. It has
-not been exercised against a real Telegram bot or a real HiveMind hub —
-that needs an actual bot token, which this repository does not have.
+Apache-2.0, see [LICENSE](LICENSE).

@@ -52,7 +52,7 @@ The code also has a fixed reply, `I don't know how to answer that`, for the mess
 - It forwards text messages only. A message that starts with a Telegram command, such as `/start`, is not forwarded.
 - It ignores its own messages.
 - With `--allowed-chat`, it ignores all other chats.
-- It drops a message that arrives before the first connection to hivemind-core is complete.
+- It gets messages from Telegram only after the connection to hivemind-core is complete. While the bridge is stopped or connects, Telegram keeps new messages for [up to 24 hours](https://core.telegram.org/bots/api#getting-updates). The bridge forwards them after it starts. Thus an old command can run at that time.
 - It keeps no queue. A message that it cannot send to hivemind-core is lost.
 - It logs an error when a reply does not reach Telegram in 10 seconds.
 

@@ -28,7 +28,7 @@ No test connects to Telegram, so the tests do not prove delivery to a chat.
 - `HiveMindTelegramBridge.__init__` builds the client and does not connect. `connect_hivemind()` calls `connect()` one time. Do not call `run_forever()`: `connect()` starts the reconnect thread.
 - `connect()` gets a finite `handshake_max_retries`. The client default retries without end.
 - The default identity is `NodeIdentity(app_name="telegram-bridge")`.
-- Drop input that arrives before the connection is complete.
+- `handle_telegram_message` drops input until the connection is complete. `start()` polls Telegram only after that, so the pending messages of Telegram are forwarded, not dropped.
 - Send the text of a `speak` reply without changes.
 - hivemind-core owns the permissions of the client. Do not work around a denial.
 - `speak()` runs on the thread of the HiveMind client. Send to Telegram with `asyncio.run_coroutine_threadsafe`.

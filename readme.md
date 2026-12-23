@@ -4,7 +4,7 @@
 covers: what the bridge does, install, quickstart
 source: hivemind_telegram_bridge/__init__.py, hivemind_telegram_bridge/__main__.py, pyproject.toml
 generated: none
-verify: ! grep -oE -e "^ +-{2}[a-z-]+" -e "^[|] \`-{2}[a-z-]+" readme.md | grep -oE -e "-{2}[a-z-]+" | grep -vxE -e "-{2}help" | grep -vxF -f <(grep -oE -e "\"-{2}[a-z-]+" hivemind_telegram_bridge/__main__.py | tr -d "\"") | grep .
+verify: ! grep -ohE -e "hivemind-telegram-bridge( +-{2}[a-z-]+( +<[a-z-]+>)?)+" -e "^ +-{2}[a-z-]+" -e "^[|] \`-{2}[a-z-]+" readme.md | grep -oE -e "-{2}[a-z-]+" | grep -vxE -e "-{2}help" | grep -vxF -f <(grep -oE -e "\"-{2}[a-z-]+" hivemind_telegram_bridge/__main__.py | tr -d "\"") | grep .
 see: docs/index.md, docs/setup.md, docs/reference.md
 -->
 

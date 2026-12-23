@@ -6,7 +6,10 @@ Connects a Telegram bot to a HiveMind mesh. A text message to the bot goes to [h
 
 - `hivemind_telegram_bridge/__init__.py`: the `HiveMindTelegramBridge` class.
 - `hivemind_telegram_bridge/__main__.py`: the command line.
-- `tests/`: the tests. Both sides are mocks.
+- `hivemind_telegram_bridge/version.py`: the version. The release workflow writes it.
+- `tests/test_bridge.py`: the message paths. Telegram and the HiveMind client are mocks.
+- `tests/test_identity.py`: the identity, against hivemind-core on a loopback port.
+- `tests/test_version_file.py`: the release block of `version.py`.
 - `docs/`: [index](docs/index.md), setup, reference.
 - `Dockerfile`, `docker-compose.yml`: the container.
 
@@ -18,12 +21,13 @@ uv pip install -p .venv/bin/python --prerelease=allow -e ".[test]"
 .venv/bin/python -m pytest tests/ -q
 ```
 
-The tests do not open a connection, so they do not prove a live handshake or delivery.
+No test connects to Telegram, so the tests do not prove delivery to a chat.
 
 ## Rules
 
 - `HiveMindTelegramBridge.__init__` builds the client and does not connect. `connect_hivemind()` calls `connect()` one time. Do not call `run_forever()`: `connect()` starts the reconnect thread.
 - `connect()` gets a finite `handshake_max_retries`. The client default retries without end.
+- The default identity is `NodeIdentity(app_name="telegram-bridge")`.
 - Drop input that arrives before the connection is complete.
 - Send the text of a `speak` reply without changes.
 - hivemind-core owns the permissions of the client. Do not work around a denial.

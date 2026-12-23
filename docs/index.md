@@ -2,7 +2,7 @@
 
 <!-- agent-hint
 covers: reading order
-source: hivemind_telegram_bridge/__init__.py, hivemind_telegram_bridge/__main__.py
+source: hivemind_telegram_bridge/__init__.py, hivemind_telegram_bridge/__main__.py, pyproject.toml
 generated: none
 verify: ! grep -oE -e "^ +-{2}[a-z-]+" -e "^[|] \`-{2}[a-z-]+" docs/index.md | grep -oE -e "-{2}[a-z-]+" | grep -vxE -e "-{2}help" | grep -vxF -f <(grep -oE -e "\"-{2}[a-z-]+" hivemind_telegram_bridge/__main__.py | tr -d "\"") | grep .
 see: setup.md, reference.md, ../readme.md
@@ -10,26 +10,33 @@ see: setup.md, reference.md, ../readme.md
 
 Talk to your HiveMind assistant by Telegram message.
 
-```text
-Telegram chat  <->  hivemind-telegram-bridge  <->  hivemind-core  <->  OVOS skills
+```mermaid
+flowchart LR
+    T[Telegram chat] <--> B[hivemind-telegram-bridge]
+    B <--> C[hivemind-core]
+    C <--> A[agent, by default OpenVoiceOS]
 ```
 
 ## Quickstart
 
+On the machine of hivemind-core, register the bridge:
+
 ```bash
-git clone https://github.com/JarbasHiveMind/hivemind-telegram-bridge
-cd hivemind-telegram-bridge
-uv venv
-source .venv/bin/activate
-uv pip install --prerelease=allow .
-hivemind-client --shared set-identity --key <access-key> --password <password> --host ws://127.0.0.1
-hivemind-telegram-bridge \
-  --token <bot-token> \
-  --host ws://127.0.0.1 \
-  --port 5678
+hivemind-core add-client --name telegram
+hivemind-core allow-msg recognizer_loop:utterance <node-id>
 ```
 
-[Setup](setup.md) gives each step, with the registration on hivemind-core.
+On the machine of the bridge, install it, store the credentials and start it:
+
+```bash
+uv venv
+source .venv/bin/activate
+uv pip install --prerelease=allow hivemind-telegram-bridge
+hivemind-client --app telegram-bridge set-identity --key <access-key> --password <password> --host ws://<hivemind-host>
+hivemind-telegram-bridge --token <bot-token>
+```
+
+[Setup](setup.md) gives each step.
 
 ## Pages
 

@@ -12,72 +12,75 @@ This page lists the options of `hivemind-telegram-bridge` and what the bridge do
 
 ## Options
 
-The output of `hivemind-telegram-bridge --help`:
+| Option | Default | Effect |
+| :--- | :--- | :--- |
+| `--token` | required | Telegram bot token from @BotFather |
+| `--allowed-chat` | all chats | Chat ID that can use the bot. Give it one time for each chat |
+| `--access-key` | identity file | HiveMind access key |
+| `--password` | identity file | HiveMind password |
+| `--host` | identity file | HiveMind host. A value without `ws://` or `wss://` gets `ws://` |
+| `--port` | `5678` | HiveMind port. The port in the identity file is not used |
+| `--site-id` | `telegram` | Site ID of the bridge in HiveMind |
+| `--self-signed` | off | Accept a self-signed certificate on a `wss://` server |
+| `--lang` | `en-us` | Language of the messages |
 
-```text
-usage: hivemind-telegram-bridge [-h] --token TOKEN
-                                [--allowed-chat ALLOWED_CHATS]
-                                [--access-key KEY] [--password PASSWORD]
-                                [--host HOST] [--port PORT]
-                                [--site-id SITE_ID] [--self-signed]
-                                [--lang LANG]
+`hivemind-telegram-bridge --help` prints the options.
 
-Bridge a Telegram bot to a HiveMind node
-
-options:
-  -h, --help            show this help message and exit
-  --token TOKEN         Telegram bot token from @BotFather
-  --allowed-chat ALLOWED_CHATS
-                        Telegram chat id allowed to talk to the bridge
-                        (repeatable); default: any chat the bot is in
-  --access-key KEY      HiveMind access key (default: from identity file)
-  --password PASSWORD   HiveMind password (default: from identity file)
-  --host HOST           HiveMind host, e.g. ws://127.0.0.1 (default: from
-                        identity file)
-  --port PORT           HiveMind port (default: 5678)
-  --site-id SITE_ID     this bridge's HiveMind site id (default: telegram)
-  --self-signed         accept self-signed SSL certificates
-  --lang LANG           utterance language
-```
-
-`--site-id` defaults to `telegram` and `--lang` to `en-us`. A `--host` without `ws://` or `wss://` gets `ws://`. `--self-signed` accepts a self-signed certificate on a `wss://` server.
+The identity file is `~/.config/hivemind/telegram-bridge/_identity.json`. [Setup](setup.md) tells how to make it.
 
 ## Message flow
 
-For each message, the bridge sends one `recognizer_loop:utterance` message:
+For each text message, the bridge sends one `recognizer_loop:utterance` message:
 
 | Field | Value |
 | :--- | :--- |
-| `data.utterances` | the text |
+| `data.utterances` | a list with the text |
 | `data.lang` | the value of `--lang` |
 | `context.session.session_id` | `telegram-<chat id>` |
-| `context.platform`, `context.source` | the name of the bridge |
-| more context | `chat_id`, `user.telegram_username`, `user.telegram_user_id` |
+| `context.source`, `context.platform` | `HiveMindTelegramBridgeV0.1` |
+| `context.destination` | `HiveMind` |
+| `context.chat_id` | the Telegram chat ID |
+| `context.user.telegram_username` | the username, or the user ID if there is no username |
+| `context.user.telegram_user_id` | the user ID |
 
-It sends the `utterance` of each `speak` reply, without changes, to the Telegram chat in the context of the reply.
+It sends the `utterance` of each `speak` reply, without changes, to the chat that `context.chat_id` of the reply names. It ignores a reply without `chat_id`.
 
-The code also has a fixed reply, `I don't know how to answer that`, for the topic `hive.complete_intent_failure`. Nothing sends that topic ([issue 18](https://github.com/JarbasHiveMind/hivemind-telegram-bridge/issues/18)).
+The code also has a fixed reply, `I don't know how to answer that`, for the message type `hive.complete_intent_failure`. hivemind-core and its OVOS agent plugin do not send that type ([issue 18](https://github.com/JarbasHiveMind/hivemind-telegram-bridge/issues/18)).
 
 ## Limits
 
 - It forwards text messages only. A message that starts with a Telegram command, such as `/start`, is not forwarded.
 - It ignores its own messages.
 - With `--allowed-chat`, it ignores all other chats.
-- A reply that Telegram does not accept in 10 seconds is logged as an error.
-- A message that arrives before the connection to hivemind-core is complete is dropped.
+- It drops a message that arrives before the first connection to hivemind-core is complete.
+- It keeps no queue. A message that it cannot send to hivemind-core is lost.
+- It logs an error when a reply does not reach Telegram in 10 seconds.
 
 ## Use from Python
 
-`HiveMindTelegramBridge` in `hivemind_telegram_bridge` takes the same settings as the command. `handshake_max_retries` (default 10) is only a parameter of the class. You can pass your own `client`, a `HiveMessageBusClient`.
+`HiveMindTelegramBridge` in `hivemind_telegram_bridge` takes the settings of the command as parameters. `--allowed-chat` is the `allowed_chats` parameter, and `--access-key` is `key`. `start()` connects and blocks. `stop()` ends it.
+
+The class has more parameters than the command:
+
+| Parameter | Use |
+| :--- | :--- |
+| `handshake_max_retries` | Retries of the HiveMind handshake, default 10. `None` retries without end |
+| `identity` | A `NodeIdentity`, instead of the identity of `telegram-bridge` |
+| `client` | A `HiveMessageBusClient` that you make. The bridge then ignores the connection parameters |
+| `app` | A `python-telegram-bot` `Application` that you make. `token` is then not necessary |
 
 ## Tests
 
+From a checkout:
+
 ```bash
+uv venv
+source .venv/bin/activate
 uv pip install --prerelease=allow -e ".[test]"
 pytest tests/
 ```
 
-The tests replace the Telegram application and `HiveMessageBusClient` with mocks. They do not exercise Telegram or a running hivemind-core.
+The tests replace the Telegram application with a mock. Some tests also replace `HiveMessageBusClient` with a mock. `tests/test_identity.py` starts hivemind-core on a loopback port and connects the bridge to it.
 
 ---
 
